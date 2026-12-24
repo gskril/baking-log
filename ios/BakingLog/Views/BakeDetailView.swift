@@ -217,7 +217,7 @@ struct BakeDetailView: View {
             }
 
             // ReminderManager trims and nil-checks the title, so pass it raw.
-            ReminderTimerRow(bakeTitle: { bake.title })
+            ReminderTimerRow(bakeKey: bake.id, bakeTitle: { bake.title })
                 .padding(.top, 4)
         }
     }

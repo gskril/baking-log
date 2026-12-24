@@ -190,7 +190,7 @@ struct BakeEditView: View {
             }
 
             // ReminderManager trims and nil-checks the title, so pass it raw.
-            ReminderTimerRow(bakeTitle: { vm.title })
+            ReminderTimerRow(bakeKey: vm.reminderKey, bakeTitle: { vm.title })
         } header: {
             Text("Schedule")
         }

@@ -17,6 +17,9 @@ final class ReminderManager: NSObject, UNUserNotificationCenterDelegate {
     struct ScheduledReminder: Identifiable, Equatable, Sendable {
         let id: String        // Alarm UUID / UNNotificationRequest identifier
         let fireDate: Date
+        /// Bake (or unsaved-draft) key the reminder belongs to; nil for
+        /// reminders scheduled before timers were per-bake.
+        let bakeKey: String?
     }
 
     private(set) var authorizationStatus: AuthorizationStatus = .undetermined
@@ -28,6 +31,8 @@ final class ReminderManager: NSObject, UNUserNotificationCenterDelegate {
     private static let fireDateKey = "fireDate"
     // AlarmKit doesn't expose an alarm's fire date, so remember it per id.
     private static let alarmFireDatesKey = "bakeReminderAlarmFireDates"
+    // Reminder id → owning bake key, shared by both backends.
+    private static let ownersKey = "bakeReminderOwners"
 
     private let center = UNUserNotificationCenter.current()
 
@@ -55,13 +60,36 @@ final class ReminderManager: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    func reminders(forBake bakeKey: String) -> [ScheduledReminder] {
+        activeReminders.filter { $0.bakeKey == bakeKey }
+    }
+
     @discardableResult
-    func scheduleReminder(minutes: Int, bakeTitle: String?) async -> ScheduledReminder? {
+    func scheduleReminder(minutes: Int, bakeKey: String, bakeTitle: String?) async -> ScheduledReminder? {
         let trimmedTitle = bakeTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let scheduled: ScheduledReminder?
         if #available(iOS 26.1, *) {
-            return await scheduleAlarm(minutes: minutes, title: trimmedTitle)
+            scheduled = await scheduleAlarm(minutes: minutes, title: trimmedTitle)
+        } else {
+            scheduled = await scheduleNotification(minutes: minutes, title: trimmedTitle)
         }
-        return await scheduleNotification(minutes: minutes, title: trimmedTitle)
+        guard let scheduled else { return nil }
+        var owners = storedOwners
+        owners[scheduled.id] = bakeKey
+        storedOwners = owners
+        await refresh()
+        return ScheduledReminder(id: scheduled.id, fireDate: scheduled.fireDate, bakeKey: bakeKey)
+    }
+
+    /// Moves reminders set on an unsaved draft onto the bake once it has an id.
+    func reassignReminders(from oldKey: String, to newKey: String) {
+        guard oldKey != newKey else { return }
+        storedOwners = storedOwners.mapValues { $0 == oldKey ? newKey : $0 }
+        activeReminders = activeReminders.map {
+            $0.bakeKey == oldKey
+                ? ScheduledReminder(id: $0.id, fireDate: $0.fireDate, bakeKey: newKey)
+                : $0
+        }
     }
 
     func cancelReminder(id: String) {
@@ -75,6 +103,9 @@ final class ReminderManager: NSObject, UNUserNotificationCenterDelegate {
         } else {
             center.removePendingNotificationRequests(withIdentifiers: [id])
         }
+        var owners = storedOwners
+        owners.removeValue(forKey: id)
+        storedOwners = owners
         activeReminders.removeAll { $0.id == id }
     }
 
@@ -83,10 +114,13 @@ final class ReminderManager: NSObject, UNUserNotificationCenterDelegate {
             apply((try? AlarmManager.shared.alarms) ?? [])
         } else {
             let pending = await center.pendingNotificationRequests()
-            activeReminders = pending
+            let owners = storedOwners
+            let reminders = pending
                 .filter { $0.identifier.hasPrefix(Self.identifierPrefix) }
-                .compactMap { Self.reminder(from: $0) }
+                .compactMap { Self.reminder(from: $0, owners: owners) }
                 .sorted { $0.fireDate < $1.fireDate }
+            pruneOwners(keeping: Set(reminders.map(\.id)))
+            activeReminders = reminders
         }
     }
 
@@ -119,8 +153,7 @@ final class ReminderManager: NSObject, UNUserNotificationCenterDelegate {
         dates[id.uuidString] = fireDate.timeIntervalSince1970
         storedAlarmFireDates = dates
 
-        await refresh()
-        return ScheduledReminder(id: id.uuidString, fireDate: fireDate)
+        return ScheduledReminder(id: id.uuidString, fireDate: fireDate, bakeKey: nil)
     }
 
     @available(iOS 26.1, *)
@@ -148,6 +181,7 @@ final class ReminderManager: NSObject, UNUserNotificationCenterDelegate {
         let liveIds = Set(alarms.map { $0.id.uuidString })
         dates = dates.filter { liveIds.contains($0.key) }
 
+        let owners = storedOwners
         var reminders: [ScheduledReminder] = []
         for alarm in alarms where alarm.state == .countdown {
             let key = alarm.id.uuidString
@@ -160,10 +194,11 @@ final class ReminderManager: NSObject, UNUserNotificationCenterDelegate {
                 fireDate = Date().addingTimeInterval(alarm.countdownDuration?.preAlert ?? 0)
                 dates[key] = fireDate.timeIntervalSince1970
             }
-            reminders.append(ScheduledReminder(id: key, fireDate: fireDate))
+            reminders.append(ScheduledReminder(id: key, fireDate: fireDate, bakeKey: owners[key]))
         }
 
         storedAlarmFireDates = dates
+        pruneOwners(keeping: liveIds)
         activeReminders = reminders.sorted { $0.fireDate < $1.fireDate }
     }
 
@@ -179,6 +214,18 @@ final class ReminderManager: NSObject, UNUserNotificationCenterDelegate {
     private var storedAlarmFireDates: [String: Double] {
         get { UserDefaults.standard.dictionary(forKey: Self.alarmFireDatesKey) as? [String: Double] ?? [:] }
         set { UserDefaults.standard.set(newValue, forKey: Self.alarmFireDatesKey) }
+    }
+
+    private var storedOwners: [String: String] {
+        get { UserDefaults.standard.dictionary(forKey: Self.ownersKey) as? [String: String] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: Self.ownersKey) }
+    }
+
+    /// Drops owner entries for reminders that have fired or been cancelled.
+    private func pruneOwners(keeping liveIds: Set<String>) {
+        let owners = storedOwners
+        let pruned = owners.filter { liveIds.contains($0.key) }
+        if pruned.count != owners.count { storedOwners = pruned }
     }
 
     // MARK: - Notification fallback (pre-iOS 26)
@@ -205,9 +252,7 @@ final class ReminderManager: NSObject, UNUserNotificationCenterDelegate {
             return nil
         }
 
-        let reminder = ScheduledReminder(id: id, fireDate: fireDate)
-        await refresh()
-        return reminder
+        return ScheduledReminder(id: id, fireDate: fireDate, bakeKey: nil)
     }
 
     private func syncNotificationAuthorizationStatus() async {
@@ -241,12 +286,13 @@ final class ReminderManager: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    private static func reminder(from request: UNNotificationRequest) -> ScheduledReminder? {
+    private static func reminder(from request: UNNotificationRequest, owners: [String: String]) -> ScheduledReminder? {
         let info = request.content.userInfo
         guard let interval = info[fireDateKey] as? Double else { return nil }
         return ScheduledReminder(
             id: request.identifier,
-            fireDate: Date(timeIntervalSince1970: interval)
+            fireDate: Date(timeIntervalSince1970: interval),
+            bakeKey: owners[request.identifier]
         )
     }
 
