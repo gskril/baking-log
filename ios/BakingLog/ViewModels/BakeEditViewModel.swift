@@ -15,6 +15,11 @@ final class BakeEditViewModel {
     var error: String?
 
     private var existingBakeId: String?
+    /// Owns reminders set before a new bake has a server id; they move onto
+    /// the real id once the bake is created.
+    private let draftReminderKey = "draft-\(UUID().uuidString)"
+
+    var reminderKey: String { existingBakeId ?? draftReminderKey }
 
     enum IngredientUnit: String, CaseIterable, Identifiable {
         case grams = "g"
@@ -226,6 +231,7 @@ final class BakeEditViewModel {
                 // The bake now exists server-side; a retry after a photo
                 // failure must update it, not create a duplicate.
                 existingBakeId = bake.id
+                ReminderManager.shared.reassignReminders(from: draftReminderKey, to: bake.id)
             }
 
             var failedCount = 0

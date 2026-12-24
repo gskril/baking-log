@@ -5,6 +5,8 @@ import SwiftUI
 /// routes through the shared `ReminderManager`, which requests notification
 /// permission lazily on the first tap.
 struct ReminderTimerRow: View {
+    /// Bake id (or unsaved-draft key); only this bake's reminders are shown.
+    let bakeKey: String
     /// Read fresh at tap time so a reminder captures the current title.
     let bakeTitle: () -> String?
 
@@ -25,7 +27,7 @@ struct ReminderTimerRow: View {
                 presetRow
             }
 
-            ForEach(manager.activeReminders) { reminder in
+            ForEach(manager.reminders(forBake: bakeKey)) { reminder in
                 reminderRow(reminder)
             }
         }
@@ -136,7 +138,7 @@ struct ReminderTimerRow: View {
     private func schedule(minutes: Int) {
         let title = bakeTitle()
         Task {
-            await manager.scheduleReminder(minutes: minutes, bakeTitle: title)
+            await manager.scheduleReminder(minutes: minutes, bakeKey: bakeKey, bakeTitle: title)
         }
     }
 
