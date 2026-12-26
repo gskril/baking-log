@@ -218,14 +218,12 @@ actor APIClient {
 
 struct CreateBakePayload: Codable {
     let title: String?
-    let bakeDate: String
     let ingredients: [IngredientPayload]?
     let notes: String?
     let schedule: [ScheduleEntryPayload]?
 
     enum CodingKeys: String, CodingKey {
         case title, ingredients, notes, schedule
-        case bakeDate = "bake_date"
     }
 }
 

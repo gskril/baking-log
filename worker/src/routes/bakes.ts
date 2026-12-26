@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { Env, BakeListItem, Photo } from '../types';
-import { getBakeWithDetails } from '../db/queries';
+import { BAKE_SORT_KEY, getBakeWithDetails } from '../db/queries';
 import { CreateBakeRequest, createBakeSchema, parseBody, updateBakeSchema } from '../utils/validate';
 
 const app = new Hono<{ Bindings: Env }>();
@@ -56,11 +56,12 @@ app.get('/', async (c) => {
   const offset = Math.max(Number(c.req.query('offset')) || 0, 0);
 
   const bakes = await c.env.DB.prepare(
-    `SELECT b.id, b.title, b.bake_date, b.notes,
+    `SELECT b.id, b.title, b.notes,
             b.created_at, b.updated_at,
+            ${BAKE_SORT_KEY} AS started_at,
             (SELECT COUNT(*) FROM ingredients WHERE bake_id = b.id) AS ingredient_count
      FROM bakes b
-     ORDER BY b.bake_date DESC, b.created_at DESC
+     ORDER BY ${BAKE_SORT_KEY} DESC, b.created_at DESC
      LIMIT ? OFFSET ?`
   )
     .bind(limit, offset)
@@ -87,8 +88,9 @@ app.post('/', async (c) => {
 
   await c.env.DB.batch([
     c.env.DB.prepare(
+      // bake_date is a legacy NOT NULL column no longer exposed by the API.
       'INSERT INTO bakes (id, title, bake_date, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'
-    ).bind(id, body.title ?? null, body.bake_date, body.notes ?? null, now, now),
+    ).bind(id, body.title ?? null, now.slice(0, 10), body.notes ?? null, now, now),
     ...replaceScheduleAndIngredientStatements(c.env.DB, id, body.schedule, body.ingredients),
   ]);
 
@@ -116,11 +118,6 @@ app.put('/:id', async (c) => {
   if ('title' in body) {
     sets.push('title = ?');
     values.push(body.title ?? null);
-  }
-  if (body.bake_date !== undefined) {
-    // Schema-validated: a present bake_date is always a YYYY-MM-DD string.
-    sets.push('bake_date = ?');
-    values.push(body.bake_date);
   }
   if ('notes' in body) {
     sets.push('notes = ?');

@@ -12,7 +12,6 @@ struct UITestHost: View {
     private static let fixture = Bake(
         id: "repro-1",
         title: "Repro Loaf",
-        bakeDate: "2026-06-27",
         ingredients: [],
         ingredientCount: nil,
         notes: nil,
