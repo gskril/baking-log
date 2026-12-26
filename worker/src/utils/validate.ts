@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { INGREDIENT_UNITS } from '../types';
 
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const OCCURS_AT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
 
 const ingredientSchema = z.object({
@@ -20,7 +19,6 @@ const scheduleEntrySchema = z.object({
 
 export const createBakeSchema = z.object({
   title: z.string().nullish(),
-  bake_date: z.string().regex(DATE_PATTERN, 'must be YYYY-MM-DD'),
   notes: z.string().nullish(),
   ingredients: z.array(ingredientSchema).optional(),
   schedule: z.array(scheduleEntrySchema).optional(),
@@ -29,7 +27,7 @@ export const createBakeSchema = z.object({
 /**
  * Partial update: an absent key leaves the field unchanged, while title/notes
  * present with an explicit null clear the field (`.optional()` vs
- * `.nullable()`). bake_date stays non-nullable — null is rejected.
+ * `.nullable()`).
  */
 export const updateBakeSchema = createBakeSchema.partial();
 

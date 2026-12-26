@@ -10,7 +10,6 @@ export type IngredientUnit = (typeof INGREDIENT_UNITS)[number];
 export interface Bake {
   id: string;
   title: string | null;
-  bake_date: string;
 
   notes: string | null;
   created_at: string;
@@ -18,6 +17,8 @@ export interface Bake {
 }
 
 export interface BakeListItem extends Bake {
+  /** Earliest timed schedule entry (local wall-clock), else created_at (UTC). */
+  started_at: string;
   ingredient_count: number;
 }
 

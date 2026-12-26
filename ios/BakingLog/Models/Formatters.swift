@@ -4,14 +4,6 @@ import Foundation
 /// en_US_POSIX so device locale/12-hour settings can't corrupt API payloads;
 /// display helpers use the user's locale.
 enum Formatters {
-    /// Wire format for bake_date ("yyyy-MM-dd"), interpreted in the device's timezone.
-    static let isoDay: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        return f
-    }()
-
     /// Wire format for occurs_at ("yyyy-MM-dd'T'HH:mm:ss") — local wall-clock time, no timezone.
     static let isoDateTime: DateFormatter = {
         let f = DateFormatter()
@@ -27,12 +19,20 @@ enum Formatters {
         return f
     }()
 
+    static func parseUTC(_ string: String) -> Date? {
+        if let date = try? Date(string, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)) {
+            return date
+        }
+        return try? Date(string, strategy: Date.ISO8601FormatStyle())
+    }
+
     static func parseDateTime(_ string: String) -> Date? {
         isoDateTime.date(from: string) ?? isoDateTimeNoSeconds.date(from: string)
     }
 
-    static func displayDay(_ isoDayString: String) -> String {
-        guard let date = isoDay.date(from: isoDayString) else { return isoDayString }
+    /// Accepts either a local wall-clock occurs_at or a UTC created_at ("...Z").
+    static func displayDay(fromTimestamp string: String) -> String {
+        guard let date = parseDateTime(string) ?? parseUTC(string) else { return string }
         return date.formatted(.dateTime.month(.defaultDigits).day().year(.twoDigits))
     }
 

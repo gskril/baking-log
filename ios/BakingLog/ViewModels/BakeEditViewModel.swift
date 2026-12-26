@@ -5,7 +5,6 @@ import SwiftUI
 @Observable @MainActor
 final class BakeEditViewModel {
     var title: String = ""
-    var bakeDate: Date = .now
     var ingredientEntries: [EditableIngredient] = []
     var notes: String = ""
     var scheduleEntries: [EditableScheduleEntry] = []
@@ -73,7 +72,6 @@ final class BakeEditViewModel {
         pendingPhotos = []
         error = nil
 
-        bakeDate = Formatters.isoDay.date(from: bake.bakeDate) ?? .now
         ingredientEntries = Self.editableIngredients(from: bake.ingredients)
         scheduleEntries = (bake.schedule ?? []).map {
             EditableScheduleEntry(timeDate: $0.date ?? .now, action: $0.action, note: $0.note ?? "")
@@ -89,7 +87,6 @@ final class BakeEditViewModel {
         existingPhotos = []
         pendingPhotos = []
         error = nil
-        bakeDate = .now
     }
 
     private static func editableIngredients(from ingredients: [Ingredient]?) -> [EditableIngredient] {
@@ -211,8 +208,6 @@ final class BakeEditViewModel {
 
         let payload = CreateBakePayload(
             title: trimmedTitle.isEmpty ? nil : trimmedTitle,
-            bakeDate: Formatters.isoDay.string(from: bakeDate),
-
             ingredients: ingredients.isEmpty ? nil : ingredients,
             notes: trimmedNotes.isEmpty ? nil : trimmedNotes,
             schedule: schedule.isEmpty ? nil : schedule

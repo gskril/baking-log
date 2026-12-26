@@ -139,7 +139,6 @@ struct BakeEditView: View {
                     }
                 }
 
-            DatePicker("Start Date", selection: $vm.bakeDate, displayedComponents: .date)
         }
     }
 

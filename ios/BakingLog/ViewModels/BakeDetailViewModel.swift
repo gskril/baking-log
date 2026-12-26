@@ -180,8 +180,6 @@ final class BakeDetailViewModel {
 
         return CreateBakePayload(
             title: bake.title,
-            bakeDate: bake.bakeDate,
-
             ingredients: ingredientsPayload,
             notes: notes,
             schedule: schedule

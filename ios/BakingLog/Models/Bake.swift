@@ -3,31 +3,35 @@ import Foundation
 struct Bake: Identifiable, Codable, Hashable {
     let id: String
     var title: String?
-    var bakeDate: String
     var ingredients: [Ingredient]?
     var ingredientCount: Int?
     var notes: String?
     var schedule: [ScheduleEntry]?
     var photos: [Photo]?
     let createdAt: String
+    /// Sort timestamp from the list endpoint: first schedule entry, else created_at.
+    var startedAt: String?
     var updatedAt: String
 
     enum CodingKeys: String, CodingKey {
         case id, title, ingredients, notes, schedule, photos
-        case bakeDate = "bake_date"
+        case startedAt = "started_at"
         case ingredientCount = "ingredient_count"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
     }
 
     var displayDate: String {
-        Formatters.displayDay(bakeDate)
+        // Mirrors the API's sort key so list rows read in order.
+        let start = startedAt
+            ?? schedule?.compactMap(\.occursAt).min()
+            ?? createdAt
+        return Formatters.displayDay(fromTimestamp: start)
     }
 
     static let example = Bake(
         id: "preview-1",
         title: "Sourdough Loaf",
-        bakeDate: "2026-02-13",
         ingredients: [
             Ingredient(id: "i1", bakeId: "preview-1", name: "Starter", amountValue: 90, unit: "g", note: nil, sortOrder: 0),
             Ingredient(id: "i2", bakeId: "preview-1", name: "Water", amountValue: 325, unit: "g", note: nil, sortOrder: 1),
@@ -96,6 +100,8 @@ struct Photo: Identifiable, Codable, Hashable {
     var bakeId: String
     var caption: String?
     let createdAt: String
+    /// Sort timestamp from the list endpoint: first schedule entry, else created_at.
+    var startedAt: String?
 
     enum CodingKeys: String, CodingKey {
         case id, caption

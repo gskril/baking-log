@@ -4,7 +4,7 @@ import { Env, Bake, BakeWithDetails, Ingredient, Photo, ScheduleEntry } from './
 import bakes from './routes/bakes';
 import photos from './routes/photos';
 import webhooks from './routes/webhooks';
-import { withPhotoURL } from './db/queries';
+import { BAKE_SORT_KEY, withPhotoURL } from './db/queries';
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -53,7 +53,7 @@ app.get('/api/export', async (c) => {
   // round trip per bake
   const [bakeRes, scheduleRes, ingredientRes, photoRes] = await c.env.DB.batch([
     c.env.DB.prepare(
-      'SELECT id, title, bake_date, notes, created_at, updated_at FROM bakes ORDER BY bake_date DESC'
+      `SELECT id, title, notes, created_at, updated_at FROM bakes b ORDER BY ${BAKE_SORT_KEY} DESC, b.created_at DESC`
     ),
     c.env.DB.prepare('SELECT * FROM schedule_entries ORDER BY occurs_at ASC, sort_order ASC'),
     c.env.DB.prepare('SELECT * FROM ingredients ORDER BY sort_order ASC'),
