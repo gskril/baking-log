@@ -53,7 +53,8 @@ app.get('/api/export', async (c) => {
   // round trip per bake
   const [bakeRes, scheduleRes, ingredientRes, photoRes] = await c.env.DB.batch([
     c.env.DB.prepare(
-      `SELECT id, title, notes, created_at, updated_at FROM bakes b ORDER BY ${BAKE_SORT_KEY} DESC, b.created_at DESC`
+      `SELECT id, title, notes, ${BAKE_SORT_KEY} AS started_at, created_at, updated_at
+       FROM bakes b ORDER BY started_at DESC, b.created_at DESC`
     ),
     c.env.DB.prepare('SELECT * FROM schedule_entries ORDER BY occurs_at ASC, sort_order ASC'),
     c.env.DB.prepare('SELECT * FROM ingredients ORDER BY sort_order ASC'),
