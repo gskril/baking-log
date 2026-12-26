@@ -31,13 +31,16 @@ All API fields are `snake_case`.
 {
   "id": "uuid",
   "title": "Country Sourdough",
-  "bake_date": "2026-02-17",
-  "ingredients_text": "Optional free text",
   "notes": "Crumb opened up nicely",
+  "started_at": "2026-02-17T09:00:00",
   "created_at": "2026-02-17T20:11:14.000Z",
   "updated_at": "2026-02-17T20:11:14.000Z"
 }
 ```
+
+`started_at` is when the bake began: the earliest timed schedule entry
+(local wall-clock, no timezone), or `created_at` (UTC) if the bake has no
+timed schedule. Bake lists and the export are sorted newest-first by it.
 
 ### Ingredient
 
@@ -108,7 +111,6 @@ Example:
 ```json
 {
   "title": "Country Sourdough",
-  "bake_date": "2026-02-17",
   "ingredients_text": "Optional summary",
   "notes": "Optional notes",
   "ingredients": [
@@ -152,9 +154,8 @@ Example:
     {
       "id": "uuid",
       "title": "Country Sourdough",
-      "bake_date": "2026-02-17",
-      "ingredients_text": "...",
       "notes": "...",
+      "started_at": "2026-02-17T09:00:00",
       "created_at": "...",
       "updated_at": "...",
       "ingredients": [],
@@ -282,7 +283,6 @@ curl -sS -X POST "https://baking-log.gregskril.workers.dev/api/bakes" \
   -H "Content-Type: application/json" \
   -d '{
     "title": "Saturday Country Loaf",
-    "bake_date": "2026-02-18",
     "ingredients": [
       {"name":"Bread flour","amount":"450g"},
       {"name":"Whole wheat flour","amount":"50g"},
