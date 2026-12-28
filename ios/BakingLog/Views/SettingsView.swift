@@ -1,10 +1,10 @@
 import SwiftUI
 
 struct SettingsView: View {
-    @AppStorage("api_base_url", store: AppGroup.sharedDefaults)
+    @AppStorage("api_base_url")
     private var apiBaseURL = "https://baking-log.gregskril.workers.dev"
 
-    @AppStorage("api_key", store: AppGroup.sharedDefaults)
+    @AppStorage("api_key")
     private var apiKey = ""
 
     @FocusState private var focusedField: Field?
