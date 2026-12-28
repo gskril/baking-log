@@ -26,23 +26,21 @@ Scripts: `bun run dev`, `bun run deploy`, `bun run db:migrate`, `bun run db:migr
 - **Min target**: iOS 17.0, Swift 6.0
 - **Build system**: XcodeGen (`project.yml` → `xcodegen generate`)
 - **Pattern**: MVVM with `@MainActor` ViewModels + actor-isolated `APIClient`
-- **App Group**: `group.com.bakinglog.shared` — UserDefaults suite storing the API URL/key settings
+- **Settings**: the API URL and key live in standard `UserDefaults` (`api_base_url`, `api_key`). No entitlements or App Group
 
 Key files:
 - `BakingLog/Services/APIClient.swift` — actor singleton, all API calls. `photoURL(for:)` is `nonisolated` so SwiftUI views can call it synchronously. Uses a custom URLSession with a 15s request timeout so requests fail fast instead of hanging.
 - `BakingLog/Services/NetworkMonitor.swift` — `@MainActor` singleton wrapping NWPathMonitor, status only. Drives the offline banner (`Views/OfflineBanner.swift`) shown at the top of the TabView and edit sheet.
 - `BakingLog/Models/Bake.swift` — `Bake`, `ScheduleEntry`, `Photo` (all use CodingKeys for snake_case ↔ camelCase)
-- `BakingLog/App/AppGroup.swift` — shared UserDefaults helper
 - `BakingLog/App/ContentView.swift` — TabView with Bakes and Calculator tabs
 - `BakingLog/Views/CalculatorView.swift` — Baker's percentage calculator with ingredient roles, hydration, scaling, presets
-- `BakingLog/Views/SettingsView.swift` — API URL and key stored in App Group UserDefaults
+- `BakingLog/Views/SettingsView.swift` — API URL and key stored in standard UserDefaults
 
 ## Important patterns
 
 - **URL construction**: `APIClient` uses string concatenation (`"\(baseURLString)\(path)"`) — NOT `appendingPathComponent` which percent-encodes query params.
 - **Swift 6 Sendable**: `UIImage` never crosses actor boundaries. The ViewModel converts to `Data` via `jpegData()` before passing to `APIClient.uploadPhoto(bakeId:imageData:)`.
 - **D1 cascade deletes**: Don't rely on `ON DELETE CASCADE` — the delete handler in `bakes.ts` explicitly deletes `schedule_entries` and `photos` rows.
-- **Entitlements**: The app target has an entitlements file for App Group capability. The App Group must be registered in the Apple Developer portal for device builds.
 - **No offline mode**: there is no offline queueing (removed in PR #11). On save failure the edit sheet stays open and surfaces the error so input is never lost. `save()` marks a created bake as existing before uploading photos, so retrying after a partial failure updates instead of creating a duplicate. Connectivity status is display-only via `NetworkMonitor` + the offline banner.
 - **Manual webhook push**: Webhooks are NOT fired automatically on CRUD. The user taps the paperplane icon in the bake list toolbar to trigger `POST /api/webhooks/push`, which fires webhooks for bakes updated in the last 24h (or a custom `since` timestamp).
 - **Baker's calculator**: Ingredients are tagged as flour/liquid/other. Baker's percentages are relative to total flour weight. Hydration = total liquid / total flour. Scaling can target total dough weight or flour weight.

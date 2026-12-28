@@ -38,13 +38,13 @@ actor APIClient {
     private static let apiKeyKey = "api_key"
 
     private var baseURLString: String {
-        let raw = AppGroup.sharedDefaults.string(forKey: Self.baseURLKey) ?? Self.defaultBaseURL
+        let raw = UserDefaults.standard.string(forKey: Self.baseURLKey) ?? Self.defaultBaseURL
         // Strip trailing slash to avoid double-slashes when appending paths
         return raw.hasSuffix("/") ? String(raw.dropLast()) : raw
     }
 
     private var apiKey: String? {
-        let key = AppGroup.sharedDefaults.string(forKey: Self.apiKeyKey)
+        let key = UserDefaults.standard.string(forKey: Self.apiKeyKey)
         return (key?.isEmpty == true) ? nil : key
     }
 
@@ -204,11 +204,11 @@ actor APIClient {
     }
 
     /// Build a photo URL synchronously — safe to call from SwiftUI view bodies.
-    /// Reads the base URL directly from shared UserDefaults to avoid actor isolation.
+    /// Reads the base URL directly from UserDefaults to avoid actor isolation.
     /// Returns nil when the user-entered base URL doesn't parse; AsyncImage
     /// call sites render their placeholder for a nil URL.
     nonisolated func photoURL(for photoId: String) -> URL? {
-        let raw = AppGroup.sharedDefaults.string(forKey: Self.baseURLKey) ?? Self.defaultBaseURL
+        let raw = UserDefaults.standard.string(forKey: Self.baseURLKey) ?? Self.defaultBaseURL
         let base = raw.hasSuffix("/") ? String(raw.dropLast()) : raw
         return URL(string: "\(base)/api/photos/\(photoId)/image")
     }
